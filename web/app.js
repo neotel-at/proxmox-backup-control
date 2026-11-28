@@ -309,7 +309,14 @@ function renderRuns() {
   if (historyData === current) return;
   historyData = current;
   const open = new Set([...list.querySelectorAll("details[open]")].map(item => item.dataset.id));
-  el("hold").hidden = !runs.some(run => run.state === "uncertain" && !run.reviewed);
+  const heldClusters = [...new Set(runs
+    .filter(run => run.state === "uncertain" && !run.reviewed)
+    .map(run => run.plan.cluster))];
+  el("hold").hidden = heldClusters.length === 0;
+  el("hold").textContent = heldClusters.length
+    ? "Warteschlange angehalten für " + heldClusters.map(clusterName).join(", ") +
+      ". Prüfen Sie den unklaren Task in Proxmox und geben Sie die Warteschlange im betroffenen Lauf frei."
+    : "";
   list.replaceChildren();
   if (!runs.length) list.append(empty("Es sind noch keine Backup-Läufe vorhanden."));
   for (const run of runs) {

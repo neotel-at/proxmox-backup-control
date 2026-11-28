@@ -256,14 +256,19 @@ func TestRestartStatesAndQueueHold(t *testing.T) {
 	}
 	now := time.Now()
 	worker.change(func(s *State) error {
-		s.Runs = append(s.Runs, Run{ID: "future", State: queued, Due: now.Add(time.Hour)}, Run{ID: "next", State: queued, Due: now})
+		s.Runs = append(s.Runs,
+			Run{ID: "future", State: queued, Due: now.Add(time.Hour), Plan: Plan{Cluster: "test"}},
+			Run{ID: "next", State: queued, Due: now, Plan: Plan{Cluster: "test"}},
+			Run{ID: "other", State: queued, Due: now, Plan: Plan{Cluster: "other"}},
+		)
 		return nil
 	})
-	if nextRun(worker.store.snapshot(), now) != nil {
-		t.Fatal("uncertain run did not stop the queue")
+	next := nextRuns(worker.store.snapshot(), now)
+	if next["test"] != nil || next["other"] == nil || next["other"].ID != "other" {
+		t.Fatalf("only the cluster with an uncertain run should be paused: %v", next)
 	}
 	worker.changeRun(submitting, func(job *Run, _ *State) { job.Reviewed = true })
-	if next := nextRun(worker.store.snapshot(), now); next == nil || next.ID != "next" {
+	if next := nextRuns(worker.store.snapshot(), now)["test"]; next == nil || next.ID != "next" {
 		t.Fatalf("unexpected next run: %v", next)
 	}
 }

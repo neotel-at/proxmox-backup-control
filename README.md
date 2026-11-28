@@ -1,6 +1,6 @@
 # PVE Backup GUI
 
-Eine eigenständige Go-Webanwendung für Proxmox VE. Sie listet QEMU-VMs und LXC-Container pro Cluster, speichert die Auswahl samt Reihenfolge und startet pro Gast genau einen Proxmox-Backup-Task im Snapshot-Modus. Ein Plan gehört zu einem Cluster. Die Warteschlange führt Läufe dieser Instanz clusterübergreifend nacheinander aus. Bereits vorhandene Proxmox-Backupjobs laufen unabhängig.
+Eine eigenständige Go-Webanwendung für Proxmox VE. Sie listet QEMU-VMs und LXC-Container pro Cluster, speichert die Auswahl samt Reihenfolge und startet pro Gast genau einen Proxmox-Backup-Task im Snapshot-Modus. Ein Plan gehört zu einem Cluster. Jeder Cluster hat eine eigene Warteschlange. Läufe und Gäste werden innerhalb eines Clusters nacheinander abgearbeitet. Fällige Läufe verschiedener Cluster können gleichzeitig starten. Bereits vorhandene Proxmox-Backupjobs laufen unabhängig.
 
 ## Lokal ausprobieren
 
@@ -35,10 +35,10 @@ API-Referenzen von Proxmox
 
 ## Debian-Paket installieren
 
-Das Release-Paket `pve-backup-gui_0.3.5_amd64.deb` ist für Debian auf x86-64. Für andere unterstützte Architekturen kann das Paket aus dem Quellpaket gebaut werden.
+Das Release-Paket `pve-backup-gui_0.3.6_amd64.deb` ist für Debian auf x86-64. Für andere unterstützte Architekturen kann das Paket aus dem Quellpaket gebaut werden.
 
 ```sh
-sudo apt install ./pve-backup-gui_0.3.5_amd64.deb
+sudo apt install ./pve-backup-gui_0.3.6_amd64.deb
 sudo install -m 0640 -o root -g pve-backup-gui \
   /usr/share/doc/pve-backup-gui/examples/config.example.json /etc/pve-backup-gui/config.json
 sudoedit /etc/pve-backup-gui/config.json /etc/pve-backup-gui/secret.env
@@ -111,7 +111,7 @@ Wenn der Zugang zu allen Konten verloren geht, stoppen Sie den Dienst und führe
 - Einmaltermine verwenden die Zeitzone des Browsers. Serien verwenden standardmäßig `Europe/Vienna`. Die optionale Einstellung `schedule_timezone` bestimmt die IANA-Zeitzone für neue Serien. Bestehende Serien behalten ihre gespeicherte Zeitzone. Bei der Umstellung auf Sommerzeit entfällt ein Termin in einer übersprungenen Stunde. Bei der Rückstellung auf Normalzeit gilt bei einer doppelt vorkommenden Uhrzeit der erste Zeitpunkt.
 - Ist der Dienst zum Termin aus, holt er fällige Einmaltermine beim nächsten Start nach. Bei Serien fasst er verpasste Termine zu höchstens einem wartenden Serienlauf pro Plan zusammen. Änderungen am Backupplan gelten für künftige Läufe. Eingereihte Läufe enthalten eine Kopie des Plans und können im Verlauf abgebrochen werden.
 - Im **Verlauf** können Sie bereits eingereihte Läufe abbrechen und die Proxmox-Task-Logs pro Gast öffnen. Abgeschlossene Logs werden mit bis zu 10.000 Zeilen pro Task lokal archiviert. Status, Verlauf und archivierte Logs liegen in der Zustandsdatei. **Aus Verlauf löschen** entfernt einen abgeschlossenen Lauf samt lokalen Logs. **Verlauf bereinigen** löscht abgeschlossene Einträge, deren Laufende mehr als die gewählte Anzahl an Tagen zurückliegt. Läufe mit ungeklärtem Ausgang sind nach der Freigabe der Warteschlange löschbar. Beide Funktionen bearbeiten ausschließlich den lokalen GUI-Verlauf.
-- Standardmäßig überspringt der Dienst nach einem bestätigten Fehler die übrigen Gäste im Lauf. Im Plan können Sie die Fortsetzung aktivieren. Kann der Dienst den Ausgang eines Tasks nicht feststellen, pausiert er die Warteschlange. Prüfen Sie den Task in Proxmox, bevor Sie die Warteschlange im Verlauf wieder freigeben. Nach einem Dienstneustart überwacht er Tasks mit bekannter UPID weiter.
+- Standardmäßig überspringt der Dienst nach einem bestätigten Fehler die übrigen Gäste im Lauf. Im Plan können Sie die Fortsetzung aktivieren. Kann der Dienst den Ausgang eines Tasks nicht feststellen, pausiert er die Warteschlange des betroffenen Clusters. Prüfen Sie den Task in Proxmox, bevor Sie die Warteschlange im Verlauf wieder freigeben. Nach einem Dienstneustart überwacht er Tasks mit bekannter UPID weiter.
 - Betreiben Sie eine Instanz für eine Zustandsdatei. Sichern Sie die Datei regelmäßig. Ein wiederhergestellter älterer Stand kann zuvor eingereihte Läufe und fällige Serien enthalten. Prüfen Sie diese vor der Wiederaufnahme der Verarbeitung.
 
 ## Fehlerbenachrichtigung

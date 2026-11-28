@@ -1,5 +1,10 @@
 # PVE Backup GUI
 
+## 0.3.6 · 29. November 2026
+
+- Fällige Backup-Läufe auf unterschiedlichen Clustern laufen parallel. Innerhalb eines Clusters bleiben Läufe und Backups pro Gast sequenziell.
+- Ein Backup mit ungeklärtem Ausgang pausiert die Warteschlange seines Clusters. Der Verlauf zeigt die betroffenen Cluster an.
+
 ## 0.3.5 · 26. November 2026
 
 - **Mail on error** pro Backupplan. Die GUI sendet E-Mails nach fehlgeschlagenen oder ungeklärten Läufen, wenn die Option aktiv und SMTP konfiguriert ist.

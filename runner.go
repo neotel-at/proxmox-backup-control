@@ -48,42 +48,70 @@ func (r *runner) changeRun(id string, fn func(*Run, *State)) {
 func (r *runner) loop(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+
+	active := make(map[string]bool)
+	finished := make(chan string)
+	var workers sync.WaitGroup
+	defer workers.Wait()
 	for ctx.Err() == nil {
-		if job := nextRun(r.store.snapshot(), time.Now()); job != nil {
-			r.execute(ctx, *job)
-			continue
+		for cluster, job := range nextRuns(r.store.snapshot(), time.Now()) {
+			if active[cluster] {
+				continue
+			}
+			active[cluster] = true
+			workers.Add(1)
+			go func(job Run) {
+				defer workers.Done()
+				r.execute(ctx, job)
+				select {
+				case finished <- job.Plan.Cluster:
+				case <-ctx.Done():
+				}
+			}(*job)
 		}
 		select {
 		case <-ctx.Done():
 			return
+		case cluster := <-finished:
+			delete(active, cluster)
 		case <-r.wake:
 		case <-ticker.C:
 		}
 	}
 }
-func nextRun(state State, now time.Time) *Run {
-	var result *Run
+
+func nextRuns(state State, now time.Time) map[string]*Run {
+	next := make(map[string]*Run)
+	blocked := make(map[string]bool)
 	for i := range state.Runs {
 		job := &state.Runs[i]
-		if job.State == uncertain && !job.Reviewed {
-			return nil
+		cluster := job.Plan.Cluster
+		if blocked[cluster] {
+			continue
 		}
-		if job.State == running {
-			result = job
-		}
-		if job.State == queued && !job.Due.After(now) && (result == nil || result.State == queued && job.Due.Before(result.Due)) {
-			result = job
+		current := next[cluster]
+		switch {
+		case job.State == uncertain && !job.Reviewed:
+			blocked[cluster] = true
+			delete(next, cluster)
+		case job.State == running:
+			next[cluster] = job
+		case job.State == queued && !job.Due.After(now):
+			if current == nil || current.State == queued && job.Due.Before(current.Due) {
+				next[cluster] = job
+			}
 		}
 	}
-	return result
+	return next
 }
+
 func (r *runner) execute(ctx context.Context, job Run) {
 	event := "Backup-Lauf fortgesetzt"
 	if job.State == queued {
 		now := time.Now().UTC()
 		err := r.store.update(func(saved *State) error {
 			run := saved.run(job.ID)
-			if run.State != queued {
+			if run == nil || run.State != queued {
 				return errConflict
 			}
 			run.State = running
