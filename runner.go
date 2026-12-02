@@ -147,6 +147,9 @@ func (r *runner) execute(ctx context.Context, job Run) {
 				return
 			}
 		}
+		if result == cancelled {
+			break
+		}
 		switch result {
 		case uncertain:
 			final = uncertain
@@ -161,12 +164,15 @@ func (r *runner) execute(ctx context.Context, job Run) {
 	r.changeRun(job.ID, func(saved *Run, _ *State) {
 		for i := range saved.Steps {
 			if saved.Steps[i].State == pending {
+				if saved.CancelRequested && final == success {
+					final = cancelled
+				}
 				saved.Steps[i].State = skipped
 			}
 		}
 		saved.State = final
 		saved.Finished = &now
-		if final != success {
+		if final == failed || final == uncertain {
 			if r.webhook != "" {
 				saved.Notice = &Notice{Next: now, Status: queued}
 			}
@@ -178,8 +184,17 @@ func (r *runner) execute(ctx context.Context, job Run) {
 	log.Printf("Backup-Lauf beendet: lauf=%s plan=%q cluster=%q status=%s",
 		job.ID, job.Plan.Name, job.Plan.Cluster, final)
 }
+
+var errStopBeforeGuest = errors.New("Abbruch vor dem nächsten Gast angefordert")
+
 func (r *runner) executeStep(ctx context.Context, job Run, index int, api backupAPI) string {
 	step := job.Steps[index]
+	if step.State == pending {
+		current := r.store.snapshot()
+		if current.run(job.ID).CancelRequested {
+			return cancelled
+		}
+	}
 	finish := func(state, message string) string {
 		if ctx.Err() != nil {
 			return ""
@@ -218,10 +233,23 @@ func (r *runner) executeStep(ctx context.Context, job Run, index int, api backup
 		if ctx.Err() != nil {
 			return ""
 		}
-		r.changeRun(job.ID, func(saved *Run, _ *State) {
+		// Commit the start and check for cancellation atomically. Once submitting,
+		// this guest must be monitored to completion, including after a restart.
+		err = r.store.update(func(state *State) error {
+			saved := state.run(job.ID)
+			if saved.CancelRequested {
+				return errStopBeforeGuest
+			}
 			saved.Steps[index].State = submitting
 			saved.Steps[index].Node = step.Node
+			return nil
 		})
+		if errors.Is(err, errStopBeforeGuest) {
+			return cancelled
+		}
+		if err != nil {
+			log.Fatalf("Backupstart konnte nicht sicher gespeichert werden: %v", err)
+		}
 		upid, err := api.start(ctx, step.Node, step.Guest.ID, job.Plan.Storage)
 		if err != nil {
 			var apiErr *pveError

@@ -9,7 +9,7 @@ import (
 
 func deletableRun(run Run) bool {
 	switch run.State {
-	case success, failed, "cancelled":
+	case success, failed, cancelled:
 		return run.Finished != nil
 	case uncertain:
 		return run.Finished != nil && run.Reviewed

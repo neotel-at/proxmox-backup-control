@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"strconv"
 	"testing"
 	"time"
@@ -116,4 +118,73 @@ func TestClusterQueuesRunInParallelAndPreserveLocalOrder(t *testing.T) {
 	}
 	close(finish[103])
 	close(finish[201])
+}
+
+func TestCancelActiveRunFinishesCurrentGuestAndSurvivesRestart(t *testing.T) {
+	started := make(chan int, 2)
+	finish := make(chan struct{})
+	api := queueTestAPI{started: started, finish: map[int]chan struct{}{101: finish, 102: make(chan struct{})}}
+	worker := testRunner(t, api)
+	worker.mailer = &smtpMailer{}
+	a := &app{runner: worker}
+	cookie := testLogin(t, a)
+	plan := Plan{Cluster: "test", Storage: "pbs", StorageType: "pbs", Guests: []Guest{
+		{ID: 101, Type: "qemu"}, {ID: 102, Type: "qemu"},
+	}}
+	job := newRun(plan, time.Now(), false)
+	worker.change(func(state *State) error { state.Runs = append(state.Runs, job); return nil })
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		worker.execute(ctx, job)
+	}()
+	defer func() { cancel(); <-done }()
+	select {
+	case id := <-started:
+		if id != 101 {
+			t.Fatalf("first backup = %d", id)
+		}
+	case <-ctx.Done():
+		t.Fatal("first backup did not start")
+	}
+	testRequest(t, a, cookie, "POST", "/api/runs/"+job.ID+"/cancel", "{}", 200)
+	testRequest(t, a, cookie, "POST", "/api/runs/"+job.ID+"/cancel", "{}", 200)
+	persisted, err := os.ReadFile(worker.store.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved State
+	if err := json.Unmarshal(persisted, &saved); err != nil {
+		t.Fatal(err)
+	}
+	pendingStop := saved.run(job.ID)
+	if !pendingStop.CancelRequested || pendingStop.State != running || pendingStop.Steps[1].State != pending {
+		t.Fatalf("cancel request changed active backup unexpectedly: %+v", pendingStop)
+	}
+	cancel()
+	<-done
+
+	// Simulate resuming the persisted in-flight Proxmox task after a daemon restart.
+	resumedState := worker.store.snapshot()
+	resumed := resumedState.run(job.ID)
+	if resumed.Steps[0].State != running {
+		t.Fatalf("expected persisted Proxmox task, got %+v", resumed.Steps[0])
+	}
+	close(finish)
+	resumeCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	worker.execute(resumeCtx, *resumed)
+	state := worker.store.snapshot()
+	result := state.run(job.ID)
+	if result.State != cancelled || result.Steps[0].State != success || result.Steps[1].State != skipped ||
+		result.Notice != nil || result.EmailNotice != nil {
+		t.Fatalf("unexpected result after cancellation: %+v", result)
+	}
+	select {
+	case id := <-started:
+		t.Fatalf("backup %d started after the cancel request", id)
+	default:
+	}
 }

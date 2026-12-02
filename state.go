@@ -21,6 +21,7 @@ const (
 	failed     = "failed"
 	uncertain  = "uncertain"
 	skipped    = "skipped"
+	cancelled  = "cancelled"
 )
 
 type Plan struct {
@@ -48,17 +49,18 @@ type Notice struct {
 	Status   string    `json:"status"`
 }
 type Run struct {
-	ID          string     `json:"id"`
-	Plan        Plan       `json:"plan"`
-	State       string     `json:"state"`
-	Due         time.Time  `json:"due"`
-	Started     *time.Time `json:"started,omitempty"`
-	Finished    *time.Time `json:"finished,omitempty"`
-	Steps       []Step     `json:"steps"`
-	EmailNotice *Notice    `json:"email_notice,omitempty"`
-	Notice      *Notice    `json:"notice,omitempty"`
-	Recurring   bool       `json:"recurring,omitempty"`
-	Reviewed    bool       `json:"reviewed,omitempty"`
+	ID              string     `json:"id"`
+	Plan            Plan       `json:"plan"`
+	State           string     `json:"state"`
+	Due             time.Time  `json:"due"`
+	Started         *time.Time `json:"started,omitempty"`
+	Finished        *time.Time `json:"finished,omitempty"`
+	Steps           []Step     `json:"steps"`
+	EmailNotice     *Notice    `json:"email_notice,omitempty"`
+	Notice          *Notice    `json:"notice,omitempty"`
+	Recurring       bool       `json:"recurring,omitempty"`
+	Reviewed        bool       `json:"reviewed,omitempty"`
+	CancelRequested bool       `json:"cancel_requested,omitempty"`
 }
 type State struct {
 	Users     map[string]User     `json:"users,omitempty"`

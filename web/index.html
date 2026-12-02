@@ -20,7 +20,8 @@
 <aside class="rail" id="app-nav" hidden>
   <div class="brand"><span class="brandmark" aria-hidden="true">↧</span><div><strong>PVE Backup</strong><small>Proxmox VE</small></div></div>
   <nav aria-label="Hauptnavigation">
-    <a href="#inventory" aria-current="page"><span aria-hidden="true">▤</span> Inventar</a>
+    <a href="#dashboard" aria-current="page"><span aria-hidden="true">◈</span> Dashboard</a>
+    <a href="#inventory"><span aria-hidden="true">▤</span> Inventar</a>
     <a href="#plans"><span aria-hidden="true">☷</span> Backuppläne</a>
     <a href="#history"><span aria-hidden="true">◷</span> Verlauf</a>
     <a href="#users"><span aria-hidden="true">♙</span> Benutzer</a>
@@ -32,14 +33,51 @@
 </aside>
 <main id="app-main" hidden>
   <header class="topbar">
-    <span id="breadcrumb">Inventar</span>
+    <span id="breadcrumb">Dashboard</span>
     <span id="demo" class="badge amber" hidden>Demo</span>
     <button type="button" id="refresh" class="button quiet">↻ Aktualisieren</button>
     <button type="button" id="logout" class="button quiet">Abmelden</button>
   </header>
   <div class="shell">
     <div id="message" role="status" hidden></div>
-    <section id="inventory" class="page">
+    <section id="dashboard" class="page">
+      <div class="page-title"><div><h1>Dashboard</h1></div></div>
+      <div class="metrics dashboard-metrics">
+        <article><span>Laufende Backups</span><strong id="active-count">–</strong></article>
+        <article><span>Backuppläne</span><strong id="plan-count">–</strong><a href="#plans">Pläne öffnen</a></article>
+        <article><span>Anstehende Läufe</span><strong id="upcoming-count">–</strong></article>
+      </div>
+      <div class="dashboard-grid">
+        <section class="card"><header class="card-head"><h2>Laufende Backups</h2></header><div id="active-backups" class="dashboard-list"></div></section>
+        <section class="card"><header class="card-head"><h2>Backuppläne</h2></header><div id="dashboard-plans" class="dashboard-list"></div></section>
+        <section class="card"><header class="card-head"><h2>Anstehende Läufe</h2></header><div id="upcoming-backups" class="dashboard-list"></div></section>
+      </div>
+      <section class="card recent-card">
+        <header class="card-head">
+          <h2>Letzte Läufe · 30 Tage</h2>
+          <div class="dashboard-filters">
+            <label>Cluster<select id="recent-cluster"></select></label>
+            <label>Ergebnis<select id="recent-status">
+              <option value="">Alle Ergebnisse</option><option value="success">Erfolgreich</option>
+              <option value="failed">Fehler</option><option value="uncertain">Prüfung erforderlich</option>
+              <option value="cancelled">Abgebrochen</option>
+            </select></label>
+            <label>Plan suchen<input id="recent-search" type="search" placeholder="Planname"></label>
+          </div>
+        </header>
+        <div class="recent-layout">
+          <div class="result-summary">
+            <canvas id="result-chart" width="160" height="160" aria-hidden="true"></canvas>
+            <ul id="result-legend" aria-label="Ergebnisse der gefilterten Läufe"></ul>
+          </div>
+          <div class="scroll recent-runs">
+            <table><thead><tr><th>Plan</th><th>Cluster</th><th>Ende</th><th>Ergebnis</th></tr></thead>
+            <tbody id="recent-backups"></tbody></table>
+          </div>
+        </div>
+      </section>
+    </section>
+    <section id="inventory" class="page" hidden>
       <div class="page-title"><div><h1>Virtuelle Maschinen</h1><p>Wählen Sie Gäste und legen Sie ihre Backup-Reihenfolge fest.</p></div>
       <label class="cluster">Cluster<select id="cluster" aria-label="Cluster"></select></label></div>
       <div class="metrics">

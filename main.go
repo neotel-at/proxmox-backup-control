@@ -491,10 +491,14 @@ func (a *app) enqueue(w http.ResponseWriter, r *http.Request) {
 }
 func (a *app) cancelRun(w http.ResponseWriter, r *http.Request) {
 	a.mutateRun(w, r, func(job *Run) error {
+		if job.State == running {
+			job.CancelRequested = true
+			return nil
+		}
 		if job.State != queued {
 			return errConflict
 		}
-		job.State = "cancelled"
+		job.State = cancelled
 		now := time.Now().UTC()
 		job.Finished = &now
 		for i := range job.Steps {

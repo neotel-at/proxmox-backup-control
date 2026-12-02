@@ -1,5 +1,10 @@
 # PVE Backup GUI
 
+## 0.3.7 · 2. Dezember 2026
+
+- Dashboard für laufende Backups, Backuppläne und anstehende Termine mit filterbarer 30-Tage-Ansicht und Ergebnisgrafik.
+- Laufende Backup-Läufe können nach dem aktuellen Gast abgebrochen werden.
+
 ## 0.3.6 · 29. November 2026
 
 - Fällige Backup-Läufe auf unterschiedlichen Clustern laufen parallel. Innerhalb eines Clusters bleiben Läufe und Backups pro Gast sequenziell.
